@@ -127,7 +127,7 @@ extension AppContext on BuildContext {
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(tr(message)),
+        content: Text(this.tr(message)),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ));
