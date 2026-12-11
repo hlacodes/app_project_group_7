@@ -57,19 +57,58 @@ class CarReportModel {
       );
 }
 
-/// A car registered by its owner (plate -> QR code).
+/// A car registered by its owner (plate -> QR code + saved parking spot).
 class CarModel {
-  const CarModel({required this.owner, required this.name, required this.code});
+  const CarModel({
+    required this.owner,
+    required this.name,
+    required this.code,
+    this.parkedLat,
+    this.parkedLon,
+    this.parkedAt,
+  });
 
   final String owner;
   final String name;
   final String code;
+  final double? parkedLat;
+  final double? parkedLon;
+  final int? parkedAt;
 
-  Map<String, dynamic> toJson() => {'owner': owner, 'name': name, 'code': code};
+  bool get hasSpot => parkedLat != null && parkedLon != null;
+
+  CarModel copyWith({
+    String? owner,
+    String? name,
+    String? code,
+    double? parkedLat,
+    double? parkedLon,
+    int? parkedAt,
+  }) =>
+      CarModel(
+        owner: owner ?? this.owner,
+        name: name ?? this.name,
+        code: code ?? this.code,
+        parkedLat: parkedLat ?? this.parkedLat,
+        parkedLon: parkedLon ?? this.parkedLon,
+        parkedAt: parkedAt ?? this.parkedAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'owner': owner,
+        'name': name,
+        'code': code,
+        if (parkedLat != null) 'parked_lat': parkedLat,
+        if (parkedLon != null) 'parked_lon': parkedLon,
+        if (parkedAt != null) 'parked_at': parkedAt,
+      };
 
   factory CarModel.fromJson(Map<String, dynamic> j) => CarModel(
         owner: j['owner'] as String,
         name: j['name'] as String,
         code: j['code'] as String,
+        parkedLat: (j['parked_lat'] as num?)?.toDouble(),
+        parkedLon: (j['parked_lon'] as num?)?.toDouble(),
+        parkedAt: (j['parked_at'] as num?)?.toInt(),
       );
 }

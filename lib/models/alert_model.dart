@@ -117,7 +117,7 @@ class AlertModel {
         reporter: (j['reporter'] as String?) ?? '',
       );
 
-  /// Field names used by the Firestore `alerts` collection.
+  /// Column names used by the Supabase `alerts` table.
   Map<String, dynamic> toRow() => {
         'id': id,
         'to_email': to,

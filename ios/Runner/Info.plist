@@ -66,17 +66,17 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	
 	<key>NSCameraUsageDescription</key>
 	<string>Scan car QR stickers and photograph problems.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Attach a photo of the problem.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Find parking, fuel and help near you.</string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>tel</string>
-		<string>https</string>
-	</array>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Attach a photo of the problem.</string>
+<key>NSLocationWhenInUseUsageDescription
+</key>
+<string>Find parking, fuel and help near you.</string>
+<key>LSApplicationQueriesSchemes</key>
+<array>
+<string>tel</string>
+<string>https</string>
+</array>
 </dict>
-</plist>	
+</plist>
