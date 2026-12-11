@@ -14,23 +14,22 @@ class AppConstants {
   static const adminPassword = 'admin123';
   static const universityDomain = 'uni.edu';
 
-  // ---- Support & verification sender ----
+  // ---- Firebase ----
+  // Configured with `flutterfire configure` (creates lib/firebase_options.dart).
+  // Without it the app runs in local demo mode.
+
+  /// Sender of the verification codes (Gmail account used by the Cloud Function).
   static const supportEmail = 'SafePark.support@gmail.com';
 
-  // ---- Supabase: set here OR pass via --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=... ----
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: '');
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
-
   // ---- Google sign-in ----
-  // Web/server client ID from Google Cloud (or pass --dart-define=GOOGLE_SERVER_CLIENT_ID=...).
-  // Leave empty to use the demo Google account.
-  static const googleServerClientId =
-      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID', defaultValue: '');
+  // Web/server client ID from Google Cloud. Leave empty to use the demo Google account.
+  static const googleServerClientId = '';
 
   // ---- AI assistant ----
-  // Do NOT ship a real API key inside a mobile app. Leave aiApiKey empty and
-  // deploy a Supabase Edge Function at /functions/v1/ai that holds the key.
-  static const aiApiKey = '';
+  // Do NOT ship a real API key inside a mobile app. Leave aiApiKey empty: with Firebase
+  // connected, the `ai` Cloud Function holds the key.
+  /// Pass it from the terminal: flutter run --dart-define=AI_API_KEY=sk-ant-...
+  static const aiApiKey = String.fromEnvironment('AI_API_KEY');
   static const aiModel = 'claude-sonnet-5-5';
   static const aiDirectUrl = 'https://api.anthropic.com/v1/messages';
 

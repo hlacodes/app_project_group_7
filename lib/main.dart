@@ -13,24 +13,22 @@ import 'services/location_service.dart';
 import 'services/notification_service.dart';
 import 'services/qr_scanner_service.dart';
 import 'services/settings_service.dart';
-import 'services/supabase_service.dart';
+import 'services/data_service.dart';
+import 'services/firebase_service.dart';
 import 'utils/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Follow phone rotation: allow both portrait and landscape orientations.
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  // Follow the phone: portrait or landscape.
+  await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
 
   final prefs = await SharedPreferences.getInstance();
-  final db = SupabaseService(prefs);
+  final fb = FirebaseService();
+  await fb.init();
+  final db = DataService(prefs, fb);
   await db.init();
-  final auth = AuthService(db, prefs);
+  final auth = AuthService(db, fb, prefs);
   await auth.restoreSession();
   final notifications = NotificationService();
   await notifications.init();
@@ -40,7 +38,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<SupabaseService>.value(value: db),
+        ChangeNotifierProvider<DataService>.value(value: db),
         ChangeNotifierProvider<AuthService>.value(value: auth),
         ChangeNotifierProvider<ThemeController>(create: (_) => ThemeController(prefs)),
         ChangeNotifierProvider<SettingsService>(create: (_) => SettingsService(prefs)),
@@ -50,7 +48,8 @@ Future<void> main() async {
         Provider<LocationService>(create: (_) => LocationService()),
         Provider<GoogleMapsService>(create: (_) => GoogleMapsService()),
         Provider<QrScannerService>(create: (_) => QrScannerService()),
-        Provider<AiAssistantService>(create: (_) => AiAssistantService()),
+        Provider<FirebaseService>.value(value: fb),
+        Provider<AiAssistantService>(create: (_) => AiAssistantService(fb)),
       ],
       child: const SafeParkApp(),
     ),
