@@ -46,9 +46,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     final me = context.read<AuthService>().me;
     _backup = TextEditingController(
-      text: me == null
-          ? ''
-          : context.read<SupabaseService>().backupOf(me.email),
+      text:
+          me == null ? '' : context.read<SupabaseService>().backupOf(me.email),
     );
   }
 
@@ -62,30 +61,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ------------------------------------------------------------ helpers
 
   Widget _label(String t) => Padding(
-    padding: const EdgeInsets.fromLTRB(6, 22, 6, 8),
-    child: Text(
-      context.tr(t).toUpperCase(),
-      style: TextStyle(
-        color: context.appMute,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: .6,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.fromLTRB(6, 22, 6, 8),
+        child: Text(
+          context.tr(t).toUpperCase(),
+          style: TextStyle(
+            color: context.appMute,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: .6,
+          ),
+        ),
+      );
 
   Widget _card(List<Widget> rows) => Container(
-    decoration: context.cardBox,
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) Divider(height: 1, color: context.appLine),
-          rows[i],
-        ],
-      ],
-    ),
-  );
+        decoration: context.cardBox,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: context.appLine),
+              rows[i],
+            ],
+          ],
+        ),
+      );
 
   Widget _switch(String title, bool value, ValueChanged<bool> onChanged) =>
       SwitchListTile(
@@ -135,9 +134,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (f == null || t == null || f.compareTo(t) >= 0)
       return context.toast('Check the times');
     context.read<SupabaseService>().addClass(
-      email,
-      ClassSlot(day: _day, start: f, end: t),
-    );
+          email,
+          ClassSlot(day: _day, start: f, end: t),
+        );
     setState(() {
       _from = null;
       _to = null;
@@ -168,7 +167,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _schedMsg = 'Couldn’t read the timetable. Use a clear photo and make sure the AI service is connected.',
+        () => _schedMsg =
+            'Couldn’t read the timetable. Use a clear photo and make sure the AI service is connected.',
       );
     }
   }
@@ -210,7 +210,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final yes = await confirmBox(
       context,
       title: 'Delete account',
-      message: 'Are you sure you want to delete your account? This can\'t be undone.',
+      message:
+          'Are you sure you want to delete your account? This can\'t be undone.',
     );
     if (!yes || !mounted) return;
     final auth = context.read<AuthService>();
@@ -245,8 +246,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final status = me.isVerified(db.domain)
         ? 'Verified student'
         : me.isStudent
-        ? 'Student'
-        : 'Guest';
+            ? 'Student'
+            : 'Guest';
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Settings'))),
