@@ -16,7 +16,7 @@ import 'services/auth_service.dart';
 import 'services/deep_link_service.dart';
 import 'services/notification_service.dart';
 import 'services/settings_service.dart';
-import 'services/supabase_service.dart';
+import 'services/data_service.dart';
 import 'utils/app_strings.dart';
 import 'utils/app_theme.dart';
 import 'widgets/ai_assistant_button.dart';
@@ -41,8 +41,20 @@ class SafeParkApp extends StatelessWidget {
       locale: Locale(settings.ar ? 'ar' : 'en'),
       supportedLocales: const [Locale('en'), Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) =>
-          LangScope(ar: settings.ar, child: child ?? const SizedBox.shrink()),
+      // Content keeps a readable width, so landscape and tablets look right.
+      builder: (context, child) => LangScope(
+        ar: settings.ar,
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
       // Logging in/out swaps this widget; pushed auth routes are popped by the screens.
       home: auth.isLoggedIn ? const HomeShell() : const WelcomeScreen(),
     );
@@ -60,7 +72,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   final _visited = <int>{0};
-  late final SupabaseService _db;
+  late final DataService _db;
   late final SettingsService _settings;
   late final DeepLinkService _links;
   Timer? _timer;
@@ -69,7 +81,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _db = context.read<SupabaseService>();
+    _db = context.read<DataService>();
     _settings = context.read<SettingsService>();
     final me = context.read<AuthService>().me;
     _lastUnread = me == null ? 0 : _db.unreadFor(me.email);
@@ -132,7 +144,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final me = context.watch<AuthService>().me;
-    final db = context.watch<SupabaseService>();
+    final db = context.watch<DataService>();
     final cfg = context.watch<AppConfigService>();
     final badge = me == null ? 0 : db.unreadFor(me.email);
 
