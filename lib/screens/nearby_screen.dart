@@ -36,11 +36,9 @@ class _NearbyScreenState extends State<NearbyScreen> {
       _pos = p;
       _loading = false;
     });
-    context.toast(
-      p == null
-          ? 'Location unavailable. Searching without it.'
-          : 'Location loaded successfully',
-    );
+    context.toast(p == null
+        ? 'Location unavailable. Searching without it.'
+        : 'Location loaded successfully');
   }
 
   Future<void> _open(String query) async {
@@ -59,17 +57,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
     final places = _pos != null
         ? AppConstants.nearbyCategories
         : [
-            for (final p
-                in (saved.isEmpty
-                    ? AppConstants.defaultPlaces.map(
-                        (n) => NearbyPlaceModel(name: n, query: n),
-                      )
-                    : saved
-                          .where((p) => p.name.trim().isNotEmpty)
-                          .map(
-                            (p) =>
-                                NearbyPlaceModel(name: p.name, query: p.name),
-                          )))
+            for (final p in (saved.isEmpty
+                ? AppConstants.defaultPlaces.map((n) => NearbyPlaceModel(name: n, query: n))
+                : saved.where((p) => p.name.trim().isNotEmpty).map(
+                    (p) => NearbyPlaceModel(name: p.name, query: p.name))))
               p,
           ];
     return ListView(
@@ -87,16 +78,12 @@ class _NearbyScreenState extends State<NearbyScreen> {
         if (_loading)
           Padding(
             padding: const EdgeInsets.only(top: 60),
-            child: Column(
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 14),
-                Text(
-                  context.tr('Detecting location & nearby services...'),
-                  style: TextStyle(color: context.appMute),
-                ),
-              ],
-            ),
+            child: Column(children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 14),
+              Text(context.tr('Detecting location & nearby services...'),
+                  style: TextStyle(color: context.appMute)),
+            ]),
           )
         else
           GridView.count(

@@ -14,9 +14,7 @@ class EmergencyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final numbers = context.watch<AppConfigService>().em;
-    final guide = context.isAr
-        ? AppConstants.emergencyGuideAr
-        : AppConstants.emergencyGuide;
+    final guide = context.isAr ? AppConstants.emergencyGuideAr : AppConstants.emergencyGuide;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       children: [
@@ -25,18 +23,13 @@ class EmergencyScreen extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 16),
           color: const Color(0xFFD9857B),
         ),
-        const ScreenHeader(
-          title: 'Emergency',
-          subtitle: 'Tap a number to call',
-        ),
+        const ScreenHeader(title: 'Emergency', subtitle: 'Tap a number to call'),
         if (numbers.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 30),
             child: Center(
-              child: Text(
-                context.tr('No emergency numbers yet.'),
-                style: TextStyle(color: context.appMute),
-              ),
+              child: Text(context.tr('No emergency numbers yet.'),
+                  style: TextStyle(color: context.appMute)),
             ),
           ),
         GridView.count(
@@ -53,25 +46,19 @@ class EmergencyScreen extends StatelessWidget {
                 name: numbers[i].name,
                 number: numbers[i].number,
                 onTap: () async {
-                  final ok = await context.read<GoogleMapsService>().call(
-                    numbers[i].number,
-                  );
-                  if (!ok && context.mounted)
-                    context.toast('Could not start the call');
+                  final ok = await context.read<GoogleMapsService>().call(numbers[i].number);
+                  if (!ok && context.mounted) context.toast('Could not start the call');
                 },
               ),
           ],
         ),
         const SizedBox(height: 20),
-        Text(
-          context.tr('OFFLINE EMERGENCY GUIDE'),
-          style: TextStyle(
-            color: context.appMute,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .6,
-          ),
-        ),
+        Text(context.tr('OFFLINE EMERGENCY GUIDE'),
+            style: TextStyle(
+                color: context.appMute,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .6)),
         const SizedBox(height: 8),
         Container(
           decoration: context.cardBox,
@@ -83,10 +70,8 @@ class EmergencyScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      guide[i],
-                      style: const TextStyle(fontSize: 14, height: 1.35),
-                    ),
+                    child: Text(guide[i],
+                        style: const TextStyle(fontSize: 14, height: 1.35)),
                   ),
                 ),
               ],
@@ -142,19 +127,13 @@ class _CallTile extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    context.tr(name),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    number,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
+                  Text(context.tr(name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(number,
+                      style: TextStyle(
+                          color: color,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace')),
                 ],
               ),
             ],

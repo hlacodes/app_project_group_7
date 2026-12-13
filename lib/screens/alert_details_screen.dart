@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/settings_service.dart';
-import '../services/supabase_service.dart';
+import '../services/data_service.dart';
 import '../utils/app_strings.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
@@ -26,7 +26,7 @@ class _AlertDetailsScreenState extends State<AlertDetailsScreen> {
     super.dispose();
   }
 
-  void _send(SupabaseService db, String text) {
+  void _send(DataService db, String text) {
     final t = text.trim();
     if (t.isEmpty) return context.toast('Write a reply first');
     db.replyAlert(widget.alertId, t);
@@ -38,7 +38,7 @@ class _AlertDetailsScreenState extends State<AlertDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final db = context.watch<SupabaseService>();
+    final db = context.watch<DataService>();
     final a = db.alertById(widget.alertId);
     if (a == null) {
       return Scaffold(
@@ -54,27 +54,19 @@ class _AlertDetailsScreenState extends State<AlertDetailsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          Text(
-            context.tr(a.kind),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-          ),
+          Text(context.tr(a.kind), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
             '${when.year}-${two(when.month)}-${two(when.day)}  ${two(when.hour)}:${two(when.minute)}',
             style: TextStyle(color: context.appMute, fontSize: 13),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (a.ver) _tag(context, '✓ Verified student'),
-              if (a.fwd) _tag(context, '↪ Forwarded: the owner hasn’t replied'),
-              if (a.eta != null && !a.hasReply)
-                _tag(context, '${context.tr('In class until')} ${a.eta}'),
-              if (a.loc.isNotEmpty) _tag(context, a.loc),
-            ],
-          ),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            if (a.ver) _tag(context, '✓ Verified student'),
+            if (a.fwd) _tag(context, '↪ Forwarded: the owner hasn’t replied'),
+            if (a.eta != null && !a.hasReply) _tag(context, '${context.tr('In class until')} ${a.eta}'),
+            if (a.loc.isNotEmpty) _tag(context, a.loc),
+          ]),
           const SizedBox(height: 14),
           Text(a.text, style: const TextStyle(fontSize: 15, height: 1.4)),
           if (a.imageBase64 != null) ...[
@@ -89,28 +81,21 @@ class _AlertDetailsScreenState extends State<AlertDetailsScreen> {
               child: Text('${context.tr('You replied')}: ${a.reply}'),
             )
           else ...[
-            Text(
-              context.tr('Reply'),
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
+            Text(context.tr('Reply'), style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
+            Row(children: [
+              Expanded(
+                child: ElevatedButton(
                     onPressed: () => _send(db, 'Coming in 5 min'),
-                    child: Text(context.tr('5 min')),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
+                    child: Text(context.tr('5 min'))),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
                     onPressed: () => _send(db, 'Moving it now'),
-                    child: Text(context.tr('Moving now')),
-                  ),
-                ),
-              ],
-            ),
+                    child: Text(context.tr('Moving now'))),
+              ),
+            ]),
             const SizedBox(height: 10),
             TextField(
               controller: _reply,
@@ -130,14 +115,11 @@ class _AlertDetailsScreenState extends State<AlertDetailsScreen> {
   }
 
   Widget _tag(BuildContext context, String t) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: context.accent.withOpacity(.15),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      context.tr(t),
-      style: TextStyle(fontSize: 12, color: context.accent),
-    ),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: context.accent.withOpacity(.15),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(context.tr(t), style: TextStyle(fontSize: 12, color: context.accent)),
+      );
 }

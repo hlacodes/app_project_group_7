@@ -13,7 +13,7 @@ import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/qr_scanner_service.dart';
 import '../services/settings_service.dart';
-import '../services/supabase_service.dart';
+import '../services/data_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_strings.dart';
 import '../utils/app_theme.dart';
@@ -46,9 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     final me = context.read<AuthService>().me;
     _backup = TextEditingController(
-      text:
-          me == null ? '' : context.read<SupabaseService>().backupOf(me.email),
-    );
+        text: me == null ? '' : context.read<DataService>().backupOf(me.email));
   }
 
   @override
@@ -62,32 +60,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(6, 22, 6, 8),
-        child: Text(
-          context.tr(t).toUpperCase(),
-          style: TextStyle(
-            color: context.appMute,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .6,
-          ),
-        ),
+        child: Text(context.tr(t).toUpperCase(),
+            style: TextStyle(
+                color: context.appMute,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .6)),
       );
 
   Widget _card(List<Widget> rows) => Container(
         decoration: context.cardBox,
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: context.appLine),
-              rows[i],
-            ],
+        child: Column(children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: context.appLine),
+            rows[i],
           ],
-        ),
+        ]),
       );
 
-  Widget _switch(String title, bool value, ValueChanged<bool> onChanged) =>
-      SwitchListTile(
+  Widget _switch(String title, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
         title: Text(context.tr(title)),
         value: value,
         activeColor: context.accent,
@@ -105,9 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<String?> _pickTime(String? current) async {
     final t = await showTimePicker(
       context: context,
-      initialTime: current == null
-          ? const TimeOfDay(hour: 8, minute: 0)
-          : _parse(current),
+      initialTime: current == null ? const TimeOfDay(hour: 8, minute: 0) : _parse(current),
     );
     return t == null ? null : _fmt(t);
   }
@@ -117,26 +107,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _addCar(String me) async {
     final plate = _plate.text.trim();
     if (plate.isEmpty) return context.toast('Enter your plate number');
-    final r = await context.read<SupabaseService>().createCar(me, plate);
+    final r = await context.read<DataService>().createCar(me, plate);
     if (!mounted) return;
-    if (r.error != null || r.car == null)
-      return context.toast(r.error ?? 'Could not save the car online');
+    if (r.error != null || r.car == null) return context.toast(r.error ?? 'Could not save the car online');
     _plate.clear();
     context.read<SettingsService>().buzz();
     context.toast('New QR code created');
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => CarQrScreen(code: r.car!.code)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CarQrScreen(code: r.car!.code)),
+    );
   }
 
   void _addClass(String email) {
     final f = _from, t = _to;
-    if (f == null || t == null || f.compareTo(t) >= 0)
-      return context.toast('Check the times');
-    context.read<SupabaseService>().addClass(
-          email,
-          ClassSlot(day: _day, start: f, end: t),
-        );
+    if (f == null || t == null || f.compareTo(t) >= 0) return context.toast('Check the times');
+    context.read<DataService>().addClass(email, ClassSlot(day: _day, start: f, end: t));
     setState(() {
       _from = null;
       _to = null;
@@ -145,7 +130,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _readSchedule(String email) async {
-    final db = context.read<SupabaseService>();
+    final db = context.read<DataService>();
     final ai = context.read<AiAssistantService>();
     final x = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -161,24 +146,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       db.setClasses(email, ClassSchedule(on: true, list: list));
       if (!mounted) return;
       setState(() => _schedMsg = _defaultSchedMsg);
-      context.toast(
-        '${context.tr('Found')} ${list.length} ${context.tr('classes')}',
-      );
+      context.toast('${context.tr('Found')} ${list.length} ${context.tr('classes')}');
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _schedMsg =
-            'Couldn’t read the timetable. Use a clear photo and make sure the AI service is connected.',
-      );
+      setState(() => _schedMsg =
+          'Couldn’t read the timetable. Use a clear photo and make sure the AI service is connected.');
     }
   }
 
   Future<void> _logout() async {
-    final yes = await confirmBox(
-      context,
-      title: 'Log out',
-      message: 'Are you sure you want to log out?',
-    );
+    final yes = await confirmBox(context,
+        title: 'Log out', message: 'Are you sure you want to log out?');
     if (!yes || !mounted) return;
     final auth = context.read<AuthService>();
     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -186,14 +164,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _reset() async {
-    final yes = await confirmBox(
-      context,
-      title: 'Reset data',
-      message:
-          'Are you sure you want to reset data? Everything will be erased.',
-    );
+    final yes = await confirmBox(context,
+        title: 'Reset data',
+        message: 'Are you sure you want to reset data? Everything will be erased.');
     if (!yes || !mounted) return;
-    final db = context.read<SupabaseService>();
+    final db = context.read<DataService>();
     final auth = context.read<AuthService>();
     final settings = context.read<SettingsService>();
     final theme = context.read<ThemeController>();
@@ -207,12 +182,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _deleteAccount() async {
-    final yes = await confirmBox(
-      context,
-      title: 'Delete account',
-      message:
-          'Are you sure you want to delete your account? This can\'t be undone.',
-    );
+    final yes = await confirmBox(context,
+        title: 'Delete account',
+        message: 'Are you sure you want to delete your account? This can\'t be undone.');
     if (!yes || !mounted) return;
     final auth = context.read<AuthService>();
     final r = await auth.sendDeleteCode();
@@ -232,7 +204,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
-    final db = context.watch<SupabaseService>();
+    final db = context.watch<DataService>();
     final settings = context.watch<SettingsService>();
     final theme = context.watch<ThemeController>();
     final me = auth.me;
@@ -254,10 +226,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
         children: [
-          Text(
-            '${me.name} · ${me.email} · ${context.tr(status)}',
-            style: TextStyle(color: context.appMute, fontSize: 14),
-          ),
+          Text('${me.name} · ${me.email} · ${context.tr(status)}',
+              style: TextStyle(color: context.appMute, fontSize: 14)),
 
           // ---- Look & feel
           _label('Look & feel'),
@@ -292,32 +262,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _switch('Quiet hours', settings.quiet, settings.setQuiet),
             ListTile(
               title: Text(context.tr('From / to')),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(72, 36),
-                    ),
-                    onPressed: () async {
-                      final t = await _pickTime(settings.quietFrom);
-                      if (t != null) settings.setQuietFrom(t);
-                    },
-                    child: Text(settings.quietFrom),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(72, 36),
-                    ),
-                    onPressed: () async {
-                      final t = await _pickTime(settings.quietTo);
-                      if (t != null) settings.setQuietTo(t);
-                    },
-                    child: Text(settings.quietTo),
-                  ),
-                ],
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(72, 36)),
+                  onPressed: () async {
+                    final t = await _pickTime(settings.quietFrom);
+                    if (t != null) settings.setQuietFrom(t);
+                  },
+                  child: Text(settings.quietFrom),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(72, 36)),
+                  onPressed: () async {
+                    final t = await _pickTime(settings.quietTo);
+                    if (t != null) settings.setQuietTo(t);
+                  },
+                  child: Text(settings.quietTo),
+                ),
+              ]),
             ),
           ]),
 
@@ -326,93 +289,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _card([
             if (cars.isEmpty)
               ListTile(
-                title: Text(
-                  context.tr('No cars yet.'),
-                  style: TextStyle(color: context.appMute),
-                ),
+                title: Text(context.tr('No cars yet.'), style: TextStyle(color: context.appMute)),
               ),
             for (final c in cars)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                c.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                c.code,
-                                style: TextStyle(
-                                  color: context.appMute,
-                                  fontFamily: 'monospace',
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.tr('Remove'),
-                          icon: const Icon(
-                            Icons.close,
-                            color: AppColors.danger,
-                          ),
-                          onPressed: () => db.removeCar(c.code),
-                        ),
-                      ],
+                child: Column(children: [
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(c.code,
+                            style: TextStyle(
+                                color: context.appMute, fontFamily: 'monospace', fontSize: 12)),
+                      ]),
                     ),
-                    QrImageView(
-                      data: context.read<QrScannerService>().carUrl(c.code),
-                      size: 150,
-                      backgroundColor: Colors.white,
-                      padding: const EdgeInsets.all(10),
+                    IconButton(
+                      tooltip: context.tr('Remove'),
+                      icon: const Icon(Icons.close, color: AppColors.danger),
+                      onPressed: () => db.removeCar(c.code),
                     ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.qr_code_2),
-                      label: Text(context.tr('QR & print')),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => CarQrScreen(code: c.code),
-                        ),
-                      ),
+                  ]),
+                  QrImageView(
+                    data: context.read<QrScannerService>().carUrl(c.code),
+                    size: 150,
+                    backgroundColor: Colors.white,
+                    padding: const EdgeInsets.all(10),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.qr_code_2),
+                    label: Text(context.tr('QR & print')),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => CarQrScreen(code: c.code)),
                     ),
-                  ],
-                ),
+                  ),
+                ]),
               ),
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _plate,
-                      maxLength: 24,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: InputDecoration(
-                        hintText: context.tr('Plate number'),
-                        counterText: '',
-                      ),
-                    ),
+              child: Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _plate,
+                    maxLength: 24,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration:
+                        InputDecoration(hintText: context.tr('Plate number'), counterText: ''),
                   ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 80,
-                    child: ElevatedButton(
-                      onPressed: () => _addCar(me.email),
-                      child: Text(context.tr('Add')),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 80,
+                  child: ElevatedButton(
+                      onPressed: () => _addCar(me.email), child: Text(context.tr('Add'))),
+                ),
+              ]),
             ),
           ]),
 
@@ -426,8 +358,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             for (var i = 0; i < cls.list.length; i++)
               ListTile(
                 title: Text(
-                  '${context.tr(_days[cls.list[i].day])} ${cls.list[i].start}–${cls.list[i].end}',
-                ),
+                    '${context.tr(_days[cls.list[i].day])} ${cls.list[i].start}–${cls.list[i].end}'),
                 trailing: IconButton(
                   tooltip: context.tr('Remove'),
                   icon: const Icon(Icons.close, color: AppColors.danger),
@@ -436,71 +367,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  DropdownButton<int>(
-                    value: _day,
-                    underline: const SizedBox.shrink(),
-                    items: [
-                      for (var d = 0; d < 7; d++)
-                        DropdownMenuItem(
-                          value: d,
-                          child: Text(context.tr(_days[d])),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() => _day = v ?? 1),
+              child: Row(children: [
+                DropdownButton<int>(
+                  value: _day,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (var d = 0; d < 7; d++)
+                      DropdownMenuItem(value: d, child: Text(context.tr(_days[d]))),
+                  ],
+                  onChanged: (v) => setState(() => _day = v ?? 1),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final t = await _pickTime(_from);
+                      if (t != null) setState(() => _from = t);
+                    },
+                    child: Text(_from ?? context.tr('Start')),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final t = await _pickTime(_from);
-                        if (t != null) setState(() => _from = t);
-                      },
-                      child: Text(_from ?? context.tr('Start')),
-                    ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final t = await _pickTime(_to);
+                      if (t != null) setState(() => _to = t);
+                    },
+                    child: Text(_to ?? context.tr('End')),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final t = await _pickTime(_to);
-                        if (t != null) setState(() => _to = t);
-                      },
-                      child: Text(_to ?? context.tr('End')),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 64,
-                    child: ElevatedButton(
-                      onPressed: () => _addClass(me.email),
-                      child: Text(context.tr('Add')),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 64,
+                  child: ElevatedButton(
+                      onPressed: () => _addClass(me.email), child: Text(context.tr('Add'))),
+                ),
+              ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => _readSchedule(me.email),
-                    child: Text(context.tr('Upload timetable photo')),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    context.tr(_schedMsg),
-                    style: TextStyle(
-                      color: context.appMute,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                OutlinedButton(
+                  onPressed: () => _readSchedule(me.email),
+                  child: Text(context.tr('Upload timetable photo')),
+                ),
+                const SizedBox(height: 8),
+                Text(context.tr(_schedMsg),
+                    style: TextStyle(color: context.appMute, fontSize: 13, height: 1.4)),
+              ]),
             ),
           ]),
 
@@ -532,9 +447,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   controller: _backup,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
-                    isDense: true,
-                    hintText: context.tr('friend@mail.com'),
-                  ),
+                      isDense: true, hintText: context.tr('friend@mail.com')),
                   onChanged: (v) => db.setBackup(me.email, v),
                   onSubmitted: (_) => context.toast('Backup contact saved'),
                 ),
@@ -547,9 +460,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _card([
             ListTile(
               title: Text(context.tr('Terms & Privacy')),
-              trailing: Icon(
-                _showPriv ? Icons.expand_less : Icons.chevron_right,
-              ),
+              trailing: Icon(_showPriv ? Icons.expand_less : Icons.chevron_right),
               onTap: () => setState(() => _showPriv = !_showPriv),
             ),
             if (_showPriv)
@@ -557,20 +468,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                 child: Text(
                   context.tr(
-                    'Reporters never see owner details, and owners never see who reported. Only admins can see report emails. This demo stores data on your device only.',
-                  ),
-                  style: TextStyle(
-                    color: context.appMute,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
+                      'Reporters never see owner details, and owners never see who reported. Only admins can see report emails. This demo stores data on your device only.'),
+                  style: TextStyle(color: context.appMute, fontSize: 13, height: 1.4),
                 ),
               ),
             ListTile(
-              title: Text(
-                context.tr('Delete my account'),
-                style: const TextStyle(color: AppColors.danger),
-              ),
+              title: Text(context.tr('Delete my account'),
+                  style: const TextStyle(color: AppColors.danger)),
               onTap: _deleteAccount,
             ),
           ]),
@@ -579,18 +483,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _label('App'),
           _card([
             ListTile(
-              title: Text(
-                context.tr('Reset all app data'),
-                style: const TextStyle(color: AppColors.danger),
-              ),
+              title: Text(context.tr('Reset all app data'),
+                  style: const TextStyle(color: AppColors.danger)),
               onTap: _reset,
             ),
           ]),
           const SizedBox(height: 18),
-          ElevatedButton(
-            onPressed: _logout,
-            child: Text(context.tr('Log out')),
-          ),
+          ElevatedButton(onPressed: _logout, child: Text(context.tr('Log out'))),
         ],
       ),
     );
@@ -640,16 +539,9 @@ class _DeleteCodeDialogState extends State<_DeleteCodeDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.tr(
-              'To delete your account, enter the code sent to your email.',
-            ),
-          ),
+          Text(context.tr('To delete your account, enter the code sent to your email.')),
           const SizedBox(height: 8),
-          Text(
-            widget.hint,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
+          Text(widget.hint, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           TextField(
             controller: _code,
@@ -658,16 +550,10 @@ class _DeleteCodeDialogState extends State<_DeleteCodeDialog> {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18, letterSpacing: 6),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              hintText: context.tr('000000'),
-              counterText: '',
-            ),
+            decoration: InputDecoration(hintText: context.tr('000000'), counterText: ''),
           ),
           if (_error != null)
-            Text(
-              context.tr(_error!),
-              style: const TextStyle(color: AppColors.danger, fontSize: 13),
-            ),
+            Text(context.tr(_error!), style: const TextStyle(color: AppColors.danger, fontSize: 13)),
         ],
       ),
       actions: [
@@ -677,10 +563,7 @@ class _DeleteCodeDialogState extends State<_DeleteCodeDialog> {
         ),
         TextButton(
           onPressed: _busy ? null : _confirm,
-          child: Text(
-            context.tr('Delete account'),
-            style: TextStyle(color: AppColors.danger),
-          ),
+          child: Text(context.tr('Delete account'), style: TextStyle(color: AppColors.danger)),
         ),
       ],
     );
