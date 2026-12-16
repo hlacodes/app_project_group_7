@@ -147,10 +147,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       setState(() => _schedMsg = _defaultSchedMsg);
       context.toast('${context.tr('Found')} ${list.length} ${context.tr('classes')}');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _schedMsg =
-          'Couldn’t read the timetable. Use a clear photo and make sure the AI service is connected.');
+          'Couldn’t read the timetable. Use a clear photo and make sure the AI service is connected. ($e)');
     }
   }
 

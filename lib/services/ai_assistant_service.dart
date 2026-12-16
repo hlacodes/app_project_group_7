@@ -182,15 +182,50 @@ class AiAssistantService {
     return _parseTimetable(text);
   }
 
+  /// Turns the AI's answer into class slots. Accepts small format differences:
+  /// day as a number or a name ("Sunday"), times like "9:00" or "09.00",
+  /// and a list wrapped in an object ({"classes": [...]}).
   List<ClassSlot> _parseTimetable(String raw) {
     final text = raw.replaceAll('```json', '').replaceAll('```', '').trim();
-    final time = RegExp(r'^\d\d:\d\d$');
+    dynamic data;
+    try {
+      data = jsonDecode(text);
+    } catch (_) {
+      // Take the first [...] block if there is extra text around it.
+      final a = text.indexOf('['), b = text.lastIndexOf(']');
+      if (a == -1 || b <= a) throw StateError('no classes found');
+      data = jsonDecode(text.substring(a, b + 1));
+    }
+    if (data is Map) data = data.values.firstWhere((v) => v is List, orElse: () => null);
+    if (data is! List) throw StateError('no classes found');
+
+    const dayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    int? dayOf(Object? v) {
+      if (v is num) return v.toInt();
+      final s = '${v ?? ''}'.trim().toLowerCase();
+      final n = int.tryParse(s);
+      if (n != null) return n;
+      for (var i = 0; i < dayNames.length; i++) {
+        if (s.startsWith(dayNames[i])) return i;
+      }
+      return null;
+    }
+
+    String? timeOf(Object? v) {
+      final m = RegExp(r'(\d{1,2})[:.](\d{2})').firstMatch('${v ?? ''}');
+      if (m == null) return null;
+      final h = int.parse(m.group(1)!), min = int.parse(m.group(2)!);
+      if (h > 23 || min > 59) return null;
+      return '${h.toString().padLeft(2, '0')}:${m.group(2)}';
+    }
+
     final out = <ClassSlot>[];
-    for (final e in jsonDecode(text) as List) {
-      final m = Map<String, dynamic>.from(e as Map);
-      final day = m['d'];
-      final s = '${m['s']}', en = '${m['e']}';
-      if (day is int && day >= 0 && day <= 6 && time.hasMatch(s) && time.hasMatch(en) && s.compareTo(en) < 0) {
+    for (final e in data) {
+      if (e is! Map) continue;
+      final day = dayOf(e['d'] ?? e['day']);
+      final s = timeOf(e['s'] ?? e['start']);
+      final en = timeOf(e['e'] ?? e['end']);
+      if (day != null && day >= 0 && day <= 6 && s != null && en != null && s.compareTo(en) < 0) {
         out.add(ClassSlot(day: day, start: s, end: en));
       }
     }
