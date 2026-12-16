@@ -47,3 +47,6 @@ android/build/
 
 # Widget Preview related
 .widget_preview/
+
+android/build/
+build_log.txt
