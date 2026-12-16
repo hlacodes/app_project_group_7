@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function email() { return request.auth.token.email.lower(); }
+
+    // Cars: only the owner can see or change them. Reporters never read this collection;
+    // the submitAlert function looks the owner up on the server.
+    match /cars/{code} {
+      allow read, delete: if signedIn() && resource.data.owner_email == email();
+      allow create: if signedIn() && request.resource.data.owner_email == email();
+    }
+
+    // Alerts: the owner and the reporter can read. Alerts are created by the
+    // submitAlert function (or as a forwarded copy by the owner).
+    match /alerts/{id} {
+      allow read: if signedIn() &&
+        (resource.data.to_email == email() || resource.data.reporter_email == email());
+
+      allow update: if signedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['read', 'reply', 'eta', 'rep1', 'fwd_to']) &&
+        (resource.data.to_email == email() ||
+         // the backup contact answers the original alert through its forwarded copy
+         (exists(/databases/$(database)/documents/alerts/$(string(int(id) + 1))) &&
+          get(/databases/$(database)/documents/alerts/$(string(int(id) + 1))).data.fwd_of == int(id) &&
+          get(/databases/$(database)/documents/alerts/$(string(int(id) + 1))).data.to_email == email()));
+
+      allow create: if signedIn() && request.resource.data.fwd == true &&
+        get(/databases/$(database)/documents/alerts/$(string(request.resource.data.fwd_of))).data.to_email == email();
+    }
+
+    match /reports/{id} {
+      allow read: if signedIn() && resource.data.reporter_email == email();
+      allow create: if signedIn() && request.resource.data.reporter_email == email();
+    }
+
+    // Profiles are written by Cloud Functions only.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Verification codes: no client access at all.
+    match /codes/{k} { allow read, write: if false; }
+  }
+}

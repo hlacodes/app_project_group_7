@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafePark</title>
+<style>body{font-family:system-ui,sans-serif;background:#faf6f1;color:#3a2f2b;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}
+a.b{display:inline-block;margin:8px;padding:14px 22px;border-radius:12px;background:#5f8069;color:#fff;text-decoration:none;font-weight:600}</style></head>
+<body><div>
+<h1>SafePark</h1>
+<p id="msg">Opening the app…</p>
+<a class="b" id="open" href="#">Open in SafePark</a><br>
+<a class="b" href="https://play.google.com/store/apps/details?id=com.safepark.safepark">Get it on Google Play</a>
+<a class="b" href="https://apps.apple.com/">Get it on the App Store</a>
+</div>
+<script>
+// Host this file at https://YOUR-DOMAIN/c/index.html (all /c/* paths should serve it).
+var code=location.pathname.split('/').filter(Boolean).pop();
+var link='safepark://car/'+encodeURIComponent(code);
+document.getElementById('open').href=link;
+location.href=link;
+setTimeout(function(){document.getElementById('msg').textContent='Install SafePark to alert the owner of car '+code+'.'},1500);
+</script></body></html>
