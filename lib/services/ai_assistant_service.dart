@@ -1,49 +1,142 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models/class_slot_model.dart';
 import '../utils/app_constants.dart';
 import 'firebase_service.dart';
 
-/// Car-help chat. Uses Claude when configured, otherwise the offline guide.
+/// Car-help chat and timetable reading.
+///
+/// Where the answers come from, in order:
+/// 1. A free Google Gemini key passed when starting the app
+///    (flutter run --dart-define=GEMINI_API_KEY=...): calls Gemini directly.
+/// 2. Firebase connected and no key passed: the `ai` Cloud Function.
+/// 3. Neither: the built-in offline guide (no error shown).
 class AiAssistantService {
   AiAssistantService(this._fb);
 
   final FirebaseService _fb;
 
+  /// True when a Gemini key was passed from the terminal.
+  bool get _hasKey => AppConstants.aiApiKey.isNotEmpty;
+
   /// True when answers go through the `ai` Cloud Function (key stays on the server).
-  bool get _viaFirebase => _fb.enabled && AppConstants.aiApiKey.isEmpty;
+  bool get _viaFirebase => _fb.enabled && !_hasKey;
+
+  /// True when some AI service is available.
+  bool get connected => _hasKey || _viaFirebase;
 
   final List<Map<String, String>> _history = [];
 
   Future<String> ask(String text) async {
     _history.add({'role': 'user', 'content': text});
     String reply;
-    try {
-      reply = await _askClaude();
-    } catch (e) {
-      // Show why the AI could not answer, so it is easy to fix.
-      final why = e.toString().replaceFirst('Bad state: ', '');
-      reply = '${_localAnswer(text.toLowerCase())}\n\n[AI error: $why]';
+    if (!connected) {
+      // Demo mode with no AI connected: answer from the offline guide only.
+      reply = _localAnswer(text.toLowerCase());
+    } else {
+      try {
+        reply = await _askAi();
+      } catch (e) {
+        // Fall back to the offline guide and say briefly why the AI could not answer.
+        final why = e.toString().replaceFirst('Bad state: ', '');
+        reply = '${_localAnswer(text.toLowerCase())}\n\n(AI unavailable: $why)';
+      }
     }
     _history.add({'role': 'assistant', 'content': reply});
     return reply;
   }
 
-  (String, Map<String, String>) _endpoint() {
-    final headers = <String, String>{'Content-Type': 'application/json'};
-    if (AppConstants.aiApiKey.isNotEmpty) {
-      headers['x-api-key'] = AppConstants.aiApiKey;
-      headers['anthropic-version'] = '2023-06-01';
-      // Needed when testing in Chrome (browser) with a key passed from the terminal.
-      if (kIsWeb) headers['anthropic-dangerous-direct-browser-access'] = 'true';
-      return (AppConstants.aiDirectUrl, headers);
+  // ------------------------------------------------------------------ Gemini
+
+  Uri get _geminiUrl =>
+      Uri.parse('${AppConstants.aiDirectUrl}/${AppConstants.aiModel}:generateContent');
+
+  Map<String, String> get _geminiHeaders => {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': AppConstants.aiApiKey,
+      };
+
+  /// Sends one request to Gemini and returns the text of its answer.
+  Future<String> _gemini(Map<String, dynamic> body, Duration timeout) async {
+    final r = await http
+        .post(_geminiUrl, headers: _geminiHeaders, body: jsonEncode(body))
+        .timeout(timeout);
+    if (r.statusCode == 429) {
+      throw StateError('the free AI limit was reached, wait a minute and try again');
     }
-    throw StateError(
-        'No AI key found. Stop the app and start it again with: flutter run --dart-define=AI_API_KEY=sk-ant-... (hot reload does not pick the key up)');
+    if (r.statusCode != 200) throw StateError('HTTP ${r.statusCode}: ${_apiMessage(r.body)}');
+    final d = jsonDecode(r.body) as Map<String, dynamic>;
+    final candidates = (d['candidates'] as List?) ?? [];
+    if (candidates.isEmpty) {
+      final reason = (d['promptFeedback'] as Map?)?['blockReason'];
+      throw StateError(reason == null ? 'empty reply' : 'blocked ($reason)');
+    }
+    final parts = (((candidates.first as Map)['content'] as Map?)?['parts'] as List?) ?? [];
+    final text = parts
+        .where((p) => (p as Map)['thought'] != true)
+        .map((p) => ((p as Map)['text'] ?? '').toString())
+        .join()
+        .trim();
+    if (text.isEmpty) throw StateError('empty reply');
+    return text;
   }
+
+  /// The error message the AI service sends back (e.g. invalid key).
+  String _apiMessage(String body) {
+    try {
+      final j = jsonDecode(body) as Map<String, dynamic>;
+      final e = j['error'];
+      if (e is Map && e['message'] != null) return '${e['message']}';
+    } catch (_) {}
+    return body.length > 160 ? body.substring(0, 160) : body;
+  }
+
+  /// The last 12 messages, starting with a user message.
+  List<Map<String, String>> _recentMessages() {
+    var msgs = _history.length > 12
+        ? _history.sublist(_history.length - 12)
+        : List<Map<String, String>>.from(_history);
+    while (msgs.isNotEmpty && msgs.first['role'] != 'user') {
+      msgs = msgs.sublist(1);
+    }
+    return msgs;
+  }
+
+  Future<String> _askAi() async {
+    if (_viaFirebase) {
+      final res = await _fb.call('ai', {'mode': 'chat', 'messages': _recentMessages()});
+      final t = '${res['text'] ?? ''}'.trim();
+      if (t.isEmpty) throw StateError('empty reply');
+      return t;
+    }
+    // Gemini calls the assistant's turns "model" instead of "assistant".
+    final contents = [
+      for (final m in _recentMessages())
+        {
+          'role': m['role'] == 'assistant' ? 'model' : 'user',
+          'parts': [
+            {'text': m['content'] ?? ''},
+          ],
+        },
+    ];
+    return _gemini({
+      'system_instruction': {
+        'parts': [
+          {'text': AppConstants.aiSystemPrompt},
+        ],
+      },
+      'contents': contents,
+    }, const Duration(seconds: 30));
+  }
+
+  // ------------------------------------------------------------------ timetable
+
+  static const _timetablePrompt =
+      'Read the weekly class timetable in the image. Return ONLY a JSON array, no other text. '
+      'One item per class session: {"d": day number (0=Sunday ... 6=Saturday), '
+      '"s": start time as HH:MM in 24h, "e": end time as HH:MM in 24h}.';
 
   /// Reads a photo of a weekly timetable and returns the class sessions.
   /// Throws if the AI service is not connected or the photo is unreadable.
@@ -66,45 +159,26 @@ class AiAssistantService {
       });
       return _parseTimetable('${res['text'] ?? ''}');
     }
-    final (url, headers) = _endpoint();
-    final r = await http
-        .post(
-          Uri.parse(url),
-          headers: headers,
-          body: jsonEncode({
-            'model': AppConstants.aiModel,
-            'max_tokens': 1000,
-            'system':
-                'Read the weekly class timetable in the image. Return ONLY a JSON array, no other text. '
-                    'One item per class session: {"d": day number (0=Sunday ... 6=Saturday), '
-                    '"s": start time as HH:MM in 24h, "e": end time as HH:MM in 24h}.',
-            'messages': [
-              {
-                'role': 'user',
-                'content': [
-                  {
-                    'type': 'image',
-                    'source': {
-                      'type': 'base64',
-                      'media_type': 'image/jpeg',
-                      'data': jpegBase64,
-                    },
-                  },
-                  {'type': 'text', 'text': 'Extract my class times.'},
-                ],
-              },
-            ],
-          }),
-        )
-        .timeout(const Duration(seconds: 60));
-    if (r.statusCode != 200) throw StateError('HTTP ${r.statusCode}: ${_apiMessage(r.body)}');
-    final d = jsonDecode(r.body) as Map<String, dynamic>;
-    final text = ((d['content'] as List?) ?? [])
-        .map((i) => ((i as Map)['text'] ?? '').toString())
-        .join()
-        .replaceAll('```json', '')
-        .replaceAll('```', '')
-        .trim();
+    if (!_hasKey) throw StateError('AI not connected');
+    final text = await _gemini({
+      'system_instruction': {
+        'parts': [
+          {'text': _timetablePrompt},
+        ],
+      },
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {
+              'inline_data': {'mime_type': 'image/jpeg', 'data': jpegBase64},
+            },
+            {'text': 'Extract my class times.'},
+          ],
+        },
+      ],
+      'generationConfig': {'responseMimeType': 'application/json'},
+    }, const Duration(seconds: 60));
     return _parseTimetable(text);
   }
 
@@ -124,63 +198,7 @@ class AiAssistantService {
     return out;
   }
 
-  /// The "message" the Anthropic API sends back with an error (e.g. invalid key, no credit).
-  String _apiMessage(String body) {
-    try {
-      final j = jsonDecode(body) as Map<String, dynamic>;
-      final e = j['error'];
-      if (e is Map && e['message'] != null) return '${e['message']}';
-    } catch (_) {}
-    return body.length > 160 ? body.substring(0, 160) : body;
-  }
-
-  List<Map<String, String>> _recentMessages() {
-    var msgs = _history.length > 12
-        ? _history.sublist(_history.length - 12)
-        : List<Map<String, String>>.from(_history);
-    while (msgs.isNotEmpty && msgs.first['role'] != 'user') {
-      msgs = msgs.sublist(1);
-    }
-    return msgs;
-  }
-
-  Future<String> _askClaude() async {
-    if (_viaFirebase) {
-      final res = await _fb.call('ai', {'mode': 'chat', 'messages': _recentMessages()});
-      final t = '${res['text'] ?? ''}'.trim();
-      if (t.isEmpty) throw StateError('empty reply');
-      return t;
-    }
-    final (url, headers) = _endpoint();
-
-    var msgs = _history.length > 12
-        ? _history.sublist(_history.length - 12)
-        : List<Map<String, String>>.from(_history);
-    while (msgs.isNotEmpty && msgs.first['role'] != 'user') {
-      msgs = msgs.sublist(1);
-    }
-
-    final r = await http
-        .post(
-          Uri.parse(url),
-          headers: headers,
-          body: jsonEncode({
-            'model': AppConstants.aiModel,
-            'max_tokens': 1000,
-            'system': AppConstants.aiSystemPrompt,
-            'messages': msgs,
-          }),
-        )
-        .timeout(const Duration(seconds: 30));
-    if (r.statusCode != 200) throw StateError('HTTP ${r.statusCode}: ${_apiMessage(r.body)}');
-    final d = jsonDecode(r.body) as Map<String, dynamic>;
-    final t = ((d['content'] as List?) ?? [])
-        .map((i) => (i as Map)['type'] == 'text' ? i['text'] as String : '')
-        .join('\n')
-        .trim();
-    if (t.isEmpty) throw StateError('empty reply');
-    return t;
-  }
+  // ------------------------------------------------------------------ offline guide
 
   static const _guide = <(List<String>, String)>[
     (["smoke", "fire", "burning smell", "fuel smell", "gas smell", "petrol smell"],

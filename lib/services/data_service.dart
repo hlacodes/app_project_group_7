@@ -60,14 +60,43 @@ class DataService extends ChangeNotifier {
           role: 'student',
           passwordHash: hash(AppConstants.demoPassword),
         ),
+        // A second ready-made account, so a report can be shown arriving at
+        // another owner without registering during a demo.
+        UserModel(
+          email: AppConstants.demoOwnerEmail,
+          name: 'Sara Ahmed',
+          role: 'student',
+          passwordHash: hash(AppConstants.demoPassword),
+        ),
       ];
       _save();
     }
     if (!(_prefs.getBool('seeded') ?? false)) {
+      // Each demo account owns one car, so both have a QR sticker ready.
+      _cars = const [
+        CarModel(owner: AppConstants.demoEmail, name: 'ABC 123', code: 'DEMO-001'),
+        CarModel(owner: AppConstants.demoOwnerEmail, name: 'XYZ 789', code: 'DEMO-002'),
+      ];
       _reports = const [
-        CarReportModel(id: 1, car: 'DEMO-001', kind: 'Blocking me', text: 'Parked behind me at gate 3.', user: 'sara@uni.edu'),
+        CarReportModel(id: 1, car: 'DEMO-001', kind: 'Blocking me', text: 'Parked behind me at gate 3.', loc: 'Gate 3', user: AppConstants.demoOwnerEmail),
         CarReportModel(id: 2, car: 'CAR-1234', kind: 'Lights on', text: 'Lights are still on.', user: 'omar@uni.edu', status: 'resolved'),
         CarReportModel(id: 3, car: 'DEMO-001', kind: 'Other', text: 'Buy cheap followers now!!!', user: 'spam@uni.edu'),
+      ];
+      // Report 1 is waiting in the demo student's inbox as an unread alert.
+      // rep1 is true so it is not repeated again on the first login.
+      _alerts = [
+        AlertModel(
+          id: 1,
+          to: AppConstants.demoEmail,
+          car: 'DEMO-001',
+          kind: 'Blocking me',
+          text: 'Parked behind me at gate 3.',
+          loc: 'Gate 3',
+          ts: DateTime.now().millisecondsSinceEpoch - 3 * 60 * 1000,
+          ver: true,
+          rep1: true,
+          reporter: AppConstants.demoOwnerEmail,
+        ),
       ];
       _prefs.setBool('seeded', true);
       _save();
