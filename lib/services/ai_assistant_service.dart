@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -40,7 +41,9 @@ class AiAssistantService {
         reply = await _askAi();
       } catch (e) {
         // Fall back to the offline guide and say briefly why the AI could not answer.
-        final why = e.toString().replaceFirst('Bad state: ', '');
+        final why = e is TimeoutException
+            ? 'the AI took too long to answer, please try again'
+            : e.toString().replaceFirst('Bad state: ', '');
         reply = '${_localAnswer(text.toLowerCase())}\n\n(AI unavailable: $why)';
       }
     }
@@ -50,8 +53,11 @@ class AiAssistantService {
 
   // ------------------------------------------------------------------ Gemini
 
-  Uri get _geminiUrl =>
-      Uri.parse('${AppConstants.aiDirectUrl}/${AppConstants.aiModel}:generateContent');
+  /// Lighter free model used automatically when the main one is busy or unavailable.
+  static const _fallbackModel = 'gemini-3.5-flash-lite';
+
+  Uri _geminiUrl(String model) =>
+      Uri.parse('${AppConstants.aiDirectUrl}/$model:generateContent');
 
   Map<String, String> get _geminiHeaders => {
         'Content-Type': 'application/json',
@@ -59,10 +65,21 @@ class AiAssistantService {
       };
 
   /// Sends one request to Gemini and returns the text of its answer.
+  /// If the main model is busy (503), overloaded (429/500) or not found (404),
+  /// it tries once more with the lighter fallback model.
   Future<String> _gemini(Map<String, dynamic> body, Duration timeout) async {
-    final r = await http
-        .post(_geminiUrl, headers: _geminiHeaders, body: jsonEncode(body))
+    var r = await http
+        .post(_geminiUrl(AppConstants.aiModel), headers: _geminiHeaders, body: jsonEncode(body))
         .timeout(timeout);
+    if (const [404, 429, 500, 503].contains(r.statusCode) &&
+        AppConstants.aiModel != _fallbackModel) {
+      r = await http
+          .post(_geminiUrl(_fallbackModel), headers: _geminiHeaders, body: jsonEncode(body))
+          .timeout(timeout);
+    }
+    if (r.statusCode == 503) {
+      throw StateError('the AI is very busy right now, please try again in a minute');
+    }
     if (r.statusCode == 429) {
       throw StateError('the free AI limit was reached, wait a minute and try again');
     }
@@ -128,7 +145,7 @@ class AiAssistantService {
         ],
       },
       'contents': contents,
-    }, const Duration(seconds: 30));
+    }, const Duration(seconds: 60));
   }
 
   // ------------------------------------------------------------------ timetable
