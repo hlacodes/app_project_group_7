@@ -9,6 +9,8 @@ class AppConstants {
 
   // ---- Demo accounts (local demo mode) ----
   static const demoEmail = 'demo@uni.edu';
+  /// Second demo account (same password as the demo student).
+  static const demoOwnerEmail = 'sara@uni.edu';
   static const demoPassword = 'demo123';
   static const adminEmail = 'admin@uni.edu';
   static const adminPassword = 'admin123';
@@ -25,13 +27,15 @@ class AppConstants {
   // Web/server client ID from Google Cloud. Leave empty to use the demo Google account.
   static const googleServerClientId = '';
 
-  // ---- AI assistant ----
-  // Do NOT ship a real API key inside a mobile app. Leave aiApiKey empty: with Firebase
-  // connected, the `ai` Cloud Function holds the key.
-  /// Pass it from the terminal: flutter run --dart-define=AI_API_KEY=sk-ant-...
-  static const aiApiKey = String.fromEnvironment('AI_API_KEY');
-  static const aiModel = 'claude-sonnet-5-5';
-  static const aiDirectUrl = 'https://api.anthropic.com/v1/messages';
+  // ---- AI assistant (Google Gemini, free tier) ----
+  // NEVER type the real key into this file: the repo is public.
+  /// Pass it from the terminal: flutter run --dart-define=GEMINI_API_KEY=your-key
+  /// With no key the app uses the built-in offline guide.
+  static const aiApiKey = String.fromEnvironment('GEMINI_API_KEY');
+  /// Gemini model used for chat and timetable reading. If Google retires it,
+  /// change this to a current free model from Google AI Studio.
+  static const aiModel = 'gemini-3.8-flash';
+  static const aiDirectUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
   /// Address encoded in the QR stickers (https://.../#car-CODE).
   static const appLinkBase = 'https://safepark.example.com/';
