@@ -50,3 +50,5 @@ android/build/
 
 android/build/
 build_log.txt
+
+.vscode/
